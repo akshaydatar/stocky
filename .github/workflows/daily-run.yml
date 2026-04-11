@@ -1,0 +1,34 @@
+name: Daily Trading Assistant
+
+on:
+  schedule:
+    - cron: '0 13 * * 1-5' # Runs at 13:00 UTC, Mon-Fri (Market Open)
+  workflow_dispatch: # Allows manual triggering
+
+jobs:
+  run-assistant:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.10'
+
+      - name: Install Poetry
+        run: |
+          curl -sSL https://install.python-poetry.org | python3 -
+          export PATH="$HOME/.local/bin:$PATH"
+
+      - name: Install Dependencies
+        run: poetry install
+
+      - name: Run Trading Assistant
+        env:
+          GOOGLE_API_KEY: ${{ secrets.GOOGLE_API_KEY }}
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          RECURSION_LIMIT: 25
+          HTTP_TIMEOUT: 10
+        run: poetry run python src/main.py

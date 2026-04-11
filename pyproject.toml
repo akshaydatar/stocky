@@ -1,0 +1,24 @@
+[tool.poetry]
+name = "stocky"
+version = "0.1.0"
+description = "Multi-Agent Stock Trading Assistant"
+authors = ["Akshay Datar <akshaydatar@users.noreply.github.com>"]
+readme = "README.md"
+
+[tool.poetry.dependencies]
+python = "^3.10"
+langgraph = "^0.0.1"
+langchain-google-genai = "^1.0.0"
+google-genai = "^0.1.0"
+psycopg2-binary = "^2.9.9"
+python-dotenv = "^1.0.1"
+yfinance = "^0.2.40"
+pandas = "^2.2.2"
+
+[tool.poetry.group.dev.dependencies]
+pytest = "^8.2.0"
+ruff = "^0.4.4"
+
+[build-system]
+requires = ["poetry-core"]
+build-backend = "poetry.core.masonry.api"
