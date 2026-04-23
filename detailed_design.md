@@ -7,6 +7,8 @@
 - **Market Data & Execution**: Alpaca Trade API (`alpaca-trade-api`)
 - **Search / News**: Tavily Search API (`tavily-python`)
 - **Frontend / UI**: Modern web framework (e.g., Next.js or React with a FastAPI backend) for the interactive dashboard.
+- **Authentication**: Supabase Auth (JWT)
+- **Security**: PostgreSQL Row Level Security (RLS)
 
 ## 2. Global State Definition (TradingState)
 The core data structure passed between nodes.
@@ -25,7 +27,14 @@ class TradingState(TypedDict):
     refinement_suggestions: Optional[str] # Output of the 3-day Refinement Node
 ```
 
-## 3. Agent Topology (Nodes)
+## 3. Security & Authentication Architecture
+To adhere to a Zero-Exposure Policy and industry standard practices:
+- **Client Authentication**: The Next.js dashboard will prompt for login via Supabase Auth (e.g., Email/Password or OAuth). All routes will be protected via Middleware.
+- **API Protection**: The Python backend will validate Supabase JWT tokens on every inbound request before allowing interactions with the LangGraph state.
+- **Row Level Security (RLS)**: The LangGraph checkpointer tables will utilize Supabase RLS. Only the authenticated owner (matching the `user_id` inside the JWT) can view or mutate their respective `TradingState`.
+- **Secrets Management**: Trading and inference keys (Alpaca, Gemini) will be completely server-side, never delivered to the client bundle.
+
+## 4. Agent Topology (Nodes)
 - **Researcher Node**: Uses Tavily to search for recent news on `target_tickers`. Updates `research_reports`.
 - **Quant Node**: Uses Alpaca to fetch basic technicals (price, simple moving averages). Updates `quant_metrics`.
 - **Deliberator Node**: Reads research and quant data. Formulates `proposed_trades`.
@@ -34,7 +43,7 @@ class TradingState(TypedDict):
 - **End-of-Day Reviewer Node**: Triggered after market close. Fetches trade activity, execution statuses, and daily P&L from Alpaca to generate an analysis report (`eod_review`).
 - **Refiner Node**: Triggered every 3 days. Analyzes the `eod_review` history and generates `refinement_suggestions` to tune the Researcher, Quant, and Deliberator behaviors.
 
-## 4. Directed Graph Flow
+## 5. Directed Graph Flow
 The system operates as a state machine with distinct phases.
 
 ### A. Pre-Market Flow
@@ -46,4 +55,4 @@ The system operates as a state machine with distinct phases.
 ### C. Post-Market Flow
 `[EOD TRIGGER] -> (EOD Reviewer) -> [WAIT FOR 3-DAY CYCLE] -> (Refiner, if applicable) -> [END]`
 
-*Note: The Dashboard UI will interact with the LangGraph server (likely exposed via an API) to trigger flows, display states, and resume execution after pauses.*
+*Note: The Dashboard UI will interact with the LangGraph server (exposed via protected APIs) to trigger flows, display states, and resume execution after pauses.*
