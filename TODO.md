@@ -24,10 +24,10 @@ Stateful, multi-agent stock market research and paper-trading assistant using La
 ## Phase 2: Agentic Workflow (LangGraph Backend)
 - [x] Implement Pre-Market Flow (Researcher, Quant, Deliberator, Reporter).
 - [x] Configure state machine with `interrupt_before` for HITL ACK/NACK approval.
-- [ ] Implement API endpoint JWT token validation for safe triggers.
+- [x] Implement API endpoint JWT token validation for safe triggers.
 - [x] Implement Execution Flow (Alpaca Paper Trade API).
-- [ ] Implement End-of-Day Reviewer Node (P&L and execution summary).
-- [ ] Implement Refiner Node (3-day cycle tune-ups).
+- [x] Implement End-of-Day Reviewer Node (P&L and execution summary).
+- [x] Implement Refiner Node (3-day cycle tune-ups).
 
 ## Phase 3: Dashboard UI Frontend
 - [ ] Initialize Next.js dashboard project with Tailwind & Zustand.
