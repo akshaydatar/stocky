@@ -17,15 +17,15 @@ Stateful, multi-agent stock market research and paper-trading assistant using La
 
 ## Phase 1: Scaffolding, Setup & Security
 - [x] Initialize project structure and dependencies.
-- [ ] Configure Supabase project and database schema.
-- [ ] Implement Supabase Auth and configure PostgreSQL Row Level Security (RLS).
-- [ ] Set up secure environment variables and API key vaulting abstraction.
+- [x] Configure Supabase project and database schema.
+- [x] Implement Supabase Auth and configure PostgreSQL Row Level Security (RLS).
+- [x] Set up secure environment variables and API key vaulting abstraction.
 
 ## Phase 2: Agentic Workflow (LangGraph Backend)
-- [ ] Implement Pre-Market Flow (Researcher, Quant, Deliberator, Reporter).
-- [ ] Configure state machine with `interrupt_before` for HITL ACK/NACK approval.
+- [x] Implement Pre-Market Flow (Researcher, Quant, Deliberator, Reporter).
+- [x] Configure state machine with `interrupt_before` for HITL ACK/NACK approval.
 - [ ] Implement API endpoint JWT token validation for safe triggers.
-- [ ] Implement Execution Flow (Alpaca Paper Trade API).
+- [x] Implement Execution Flow (Alpaca Paper Trade API).
 - [ ] Implement End-of-Day Reviewer Node (P&L and execution summary).
 - [ ] Implement Refiner Node (3-day cycle tune-ups).
 
