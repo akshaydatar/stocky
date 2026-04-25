@@ -9,3 +9,4 @@ class TradingState(TypedDict):
     execution_status: Dict[str, str]   # Status of paper trades after ACK/NACK
     eod_review: Optional[str]          # End of day review analysis & PNL
     refinement_suggestions: Optional[str] # Output of the 3-day Refinement Node
+    daily_budget: Optional[float]      # Daily allocated budget for the Deliberator

@@ -1,10 +1,19 @@
 import { login, signup } from "./actions";
 
-export default function LoginPage() {
+export default function LoginPage({ searchParams }: { searchParams: { error?: string } }) {
+  const errorMsg = searchParams?.error;
+
   return (
     <div className="flex h-screen items-center justify-center bg-background">
       <div className="w-full max-w-sm rounded-2xl bg-card border border-border p-8 shadow-2xl">
         <h2 className="text-3xl font-bold mb-6 text-foreground tracking-tight">Login</h2>
+        
+        {errorMsg && (
+          <div className="bg-[#FF5000]/10 border border-[#FF5000] text-[#FF5000] font-semibold p-3 rounded-lg mb-6 text-sm">
+            {errorMsg}
+          </div>
+        )}
+        
         
         <form className="space-y-4 text-sm">
           <div>

@@ -16,18 +16,20 @@ def quant_node(state: TradingState) -> TradingState:
     
     for ticker in tickers:
         try:
-            # We fetch 10 days of bar data to compute a 10-day SMA
-            bars = api.get_bars(ticker, tradeapi.TimeFrame.Day, limit=10).df
+            # We fetch short-term Minute bars for the last active period to gauge immediate intra-day momentum
+            bars = api.get_bars(ticker, tradeapi.TimeFrame.Minute, limit=30).df
             if not bars.empty:
                 last_close = float(bars['close'].iloc[-1])
-                sma_10 = float(bars['close'].mean())
+                vwap_short = float(bars['vwap'].mean()) # Naive short-term VWAP proxy
+                momentum = "Bullish" if last_close > vwap_short else "Bearish"
+                
                 metrics[ticker] = {
                     "last_close": last_close,
-                    "sma_10": sma_10,
-                    "trend": "Bullish" if last_close > sma_10 else "Bearish"
+                    "vwap_proxy": vwap_short,
+                    "momentum": momentum
                 }
             else:
-                 metrics[ticker] = {"error": "No data found"}
+                 metrics[ticker] = {"error": "No short-term data found"}
         except Exception as e:
             metrics[ticker] = {"error": str(e)}
             
