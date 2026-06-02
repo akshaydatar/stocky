@@ -11,7 +11,7 @@ ENV POETRY_NO_INTERACTION=1 \
 WORKDIR /app
 
 # Install dependencies first (layer cache)
-COPY pyproject.toml ./
+COPY pyproject.toml poetry.lock* ./
 RUN poetry install --without dev --no-root && rm -rf /tmp/poetry_cache
 
 # Copy source
