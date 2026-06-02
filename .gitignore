@@ -16,8 +16,13 @@ dist/
 downloads/
 eggs/
 .eggs/
-lib/
-lib64/
+# Python venv lib dirs (scoped to root to avoid matching dashboard/src/lib)
+/.venv/lib/
+/lib/
+/lib64/
+
+# Explicitly track the frontend lib source directory
+!dashboard/src/lib/
 parts/
 sdist/
 var/
