@@ -1,4 +1,6 @@
-import alpaca_trade_api as tradeapi
+from alpaca.trading.client import TradingClient
+from alpaca.trading.requests import MarketOrderRequest
+from alpaca.trading.enums import OrderSide, TimeInForce
 from src.state import TradingState
 from src.config import settings
 
@@ -8,11 +10,10 @@ def executor_node(state: TradingState) -> TradingState:
     trades = state.get("proposed_trades", [])
     statuses = {}
     
-    api = tradeapi.REST(
+    trading_client = TradingClient(
         settings.get_alpaca_key(),
         settings.get_alpaca_secret(),
-        base_url="https://paper-api.alpaca.markets",
-        api_version='v2'
+        paper=True
     )
     
     for trade in trades:
@@ -24,17 +25,16 @@ def executor_node(state: TradingState) -> TradingState:
             continue
             
         try:
-            # Simplified V1 paper trade submission (1 unit)
-            side = 'buy' if action == 'BUY' else 'sell'
-            response = api.submit_order(
+            side = OrderSide.BUY if action == 'BUY' else OrderSide.SELL
+            order_data = MarketOrderRequest(
                 symbol=ticker,
                 qty=1,
                 side=side,
-                type='market',
-                time_in_force='day'
+                time_in_force=TimeInForce.DAY
             )
+            response = trading_client.submit_order(order_data=order_data)
             statuses[ticker] = f"SUCCESS: Order ID {response.id}"
-            print(f"Executed {side.upper()} order for {ticker}.")
+            print(f"Executed {side.value.upper()} order for {ticker}.")
         except Exception as e:
             statuses[ticker] = f"FAILED: {e}"
             print(f"Execution Error for {ticker}: {e}")
