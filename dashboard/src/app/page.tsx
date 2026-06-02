@@ -2,10 +2,10 @@
 
 import { useState, useEffect, useRef } from "react";
 import { LineChart, Line, Tooltip, ResponsiveContainer } from "recharts";
-import { TrendingUp, Activity, CheckCircle, XCircle, DollarSign, Play, Loader2, X } from "lucide-react";
+import { TrendingUp, Activity, CheckCircle, XCircle, DollarSign, Play, Loader2, X, ChevronDown, ChevronUp } from "lucide-react";
 import { useStore } from "@/store/useStore";
 import { getAccessToken } from "@/lib/auth";
-import { fetchPortfolio, triggerPremarket, triggerExecute, fetchStatus } from "@/lib/api";
+import { fetchPortfolio, triggerPremarket, triggerExecute, fetchStatus, triggerEod, triggerRefiner } from "@/lib/api";
 
 const mockLineData = [
   { time: "9:30", price: 145 },
@@ -34,6 +34,7 @@ export default function Dashboard() {
   const [portfolio, setPortfolio] = useState({ equity: "...", buyingPower: "..." });
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [showRefinement, setShowRefinement] = useState(false);
   const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   useEffect(() => {
@@ -275,9 +276,114 @@ export default function Dashboard() {
       )}
 
       {activeTab === "postmarket" && (
-        <div className="text-muted text-center py-24 text-lg">
-          Post-Market view coming soon — Track E will build this out.
-        </div>
+        <main className="flex flex-col gap-8 max-w-4xl mx-auto">
+
+          {/* EOD Review */}
+          <div className="bg-card rounded-2xl p-8 border border-border shadow-sm">
+            <h3 className="text-2xl font-bold mb-4 tracking-tight">End-of-Day Review</h3>
+            <button
+              disabled={loading || !threadId}
+              onClick={async () => {
+                setLoading(true);
+                setError(null);
+                try {
+                  const token = await getAccessToken();
+                  if (!token) throw new Error("Not authenticated.");
+                  const result = await triggerEod(token, threadId);
+                  setEodReview(result.eod_review ?? "");
+                } catch (e: unknown) {
+                  setError(e instanceof Error ? e.message : "EOD review failed.");
+                } finally {
+                  setLoading(false);
+                }
+              }}
+              className="flex items-center gap-2 bg-foreground text-background font-bold py-2.5 px-5 rounded-xl hover:scale-[1.02] active:scale-95 transition-transform disabled:opacity-40 disabled:cursor-not-allowed disabled:scale-100 text-sm"
+            >
+              {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <TrendingUp className="w-4 h-4" />}
+              Run EOD Review
+            </button>
+            {eodReview ? (
+              <pre className="whitespace-pre-wrap text-muted text-sm leading-relaxed font-mono mt-6">{eodReview}</pre>
+            ) : (
+              <p className="text-muted text-sm mt-4">Run the EOD review after market close to see today's performance.</p>
+            )}
+          </div>
+
+          {/* Trade History */}
+          <div className="bg-card rounded-2xl p-8 border border-border shadow-sm">
+            <h3 className="text-xl font-bold mb-4 tracking-tight">Trade History</h3>
+            {Object.keys(executionStatus).length === 0 ? (
+              <p className="text-muted text-sm text-center py-4">No trades executed yet.</p>
+            ) : (
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="text-muted uppercase text-xs tracking-wider border-b border-border pb-2">
+                    <th className="text-left py-2">Symbol</th>
+                    <th className="text-left py-2">Action</th>
+                    <th className="text-left py-2">Status</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {Object.entries(executionStatus).map(([symbol, status]) => (
+                    <tr key={symbol} className="border-b border-border/50">
+                      <td className="py-3 font-semibold">{symbol === "__rejected__" ? "—" : symbol}</td>
+                      <td className="py-3">
+                        {symbol === "__rejected__" ? (
+                          <span className="text-red-400 font-semibold">Rejected</span>
+                        ) : (
+                          <span className="text-rhgreen font-semibold">Executed</span>
+                        )}
+                      </td>
+                      <td className="py-3 text-muted">{status}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+          </div>
+
+          {/* Refinement (collapsible) */}
+          <div className="bg-card rounded-2xl border border-border shadow-sm overflow-hidden">
+            <button
+              onClick={() => setShowRefinement(r => !r)}
+              className="w-full flex items-center justify-between p-8 cursor-pointer hover:bg-border/20 transition-colors"
+            >
+              <h3 className="text-xl font-bold tracking-tight">Agent Improvement Notes</h3>
+              {showRefinement ? <ChevronUp className="w-5 h-5 text-muted" /> : <ChevronDown className="w-5 h-5 text-muted" />}
+            </button>
+            {showRefinement && (
+              <div className="px-8 pb-8">
+                <button
+                  disabled={loading || !threadId}
+                  onClick={async () => {
+                    setLoading(true);
+                    setError(null);
+                    try {
+                      const token = await getAccessToken();
+                      if (!token) throw new Error("Not authenticated.");
+                      const result = await triggerRefiner(token, threadId);
+                      setRefinementSuggestions(result.refinement_suggestions ?? "");
+                    } catch (e: unknown) {
+                      setError(e instanceof Error ? e.message : "Refinement failed.");
+                    } finally {
+                      setLoading(false);
+                    }
+                  }}
+                  className="flex items-center gap-2 bg-foreground text-background font-bold py-2.5 px-5 rounded-xl hover:scale-[1.02] active:scale-95 transition-transform disabled:opacity-40 disabled:cursor-not-allowed disabled:scale-100 text-sm mb-4"
+                >
+                  {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Activity className="w-4 h-4" />}
+                  Run 3-Day Refinement
+                </button>
+                {refinementSuggestions ? (
+                  <pre className="whitespace-pre-wrap text-muted text-sm leading-relaxed font-mono">{refinementSuggestions}</pre>
+                ) : (
+                  <p className="text-muted text-sm">Run every 3 days to get AI suggestions for improving the trading strategy.</p>
+                )}
+              </div>
+            )}
+          </div>
+
+        </main>
       )}
     </div>
   );
