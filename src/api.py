@@ -1,7 +1,7 @@
 from fastapi import FastAPI, Depends, HTTPException, Header
 from fastapi.middleware.cors import CORSMiddleware
 import jwt
-import alpaca_trade_api as tradeapi
+from alpaca.trading.client import TradingClient
 from pydantic import BaseModel
 from typing import List, Optional, Any, Dict
 from src.config import settings
@@ -243,14 +243,13 @@ async def get_status(thread_id: str, user=Depends(verify_supabase_jwt)):
 async def get_portfolio(user=Depends(verify_supabase_jwt)):
     """Fetches real-time portfolio metrics from Alpaca."""
     try:
-        api = tradeapi.REST(
+        trading_client = TradingClient(
             settings.get_alpaca_key(),
             settings.get_alpaca_secret(),
-            base_url="https://paper-api.alpaca.markets",
-            api_version='v2'
+            paper=True
         )
-        account = api.get_account()
-        positions = api.list_positions()
+        account = trading_client.get_account()
+        positions = trading_client.get_all_positions()
 
         return {
             "equity": account.equity,
