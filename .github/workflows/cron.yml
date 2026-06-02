@@ -1,0 +1,60 @@
+name: Stocky Scheduled Triggers
+
+on:
+  schedule:
+    # Pre-market: 9:15 AM ET Mon-Fri (14:15 UTC)
+    - cron: '15 14 * * 1-5'
+    # End-of-day: 4:05 PM ET Mon-Fri (21:05 UTC)
+    - cron: '5 21 * * 1-5'
+    # 3-day refiner: every 3 days at 6:00 AM ET (11:00 UTC)
+    - cron: '0 11 */3 * *'
+  workflow_dispatch:
+    inputs:
+      trigger_type:
+        description: 'Which trigger to run manually'
+        required: true
+        type: choice
+        options: [premarket, eod, refiner]
+
+jobs:
+  premarket:
+    if: |
+      (github.event_name == 'workflow_dispatch' && github.event.inputs.trigger_type == 'premarket') ||
+      (github.event_name == 'schedule' && github.event.schedule == '15 14 * * 1-5')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Trigger pre-market research
+        run: |
+          curl -X POST "${{ secrets.API_BASE_URL }}/trigger/premarket" \
+            -H "Authorization: Bearer ${{ secrets.SERVICE_JWT }}" \
+            -H "Content-Type: application/json" \
+            -d "{\"thread_id\": \"${{ secrets.DEFAULT_THREAD_ID }}\", \"tickers\": ${{ secrets.DEFAULT_TICKERS }}, \"budget\": ${{ secrets.DEFAULT_BUDGET }}}" \
+            --fail --silent --show-error
+
+  eod:
+    if: |
+      (github.event_name == 'workflow_dispatch' && github.event.inputs.trigger_type == 'eod') ||
+      (github.event_name == 'schedule' && github.event.schedule == '5 21 * * 1-5')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Trigger end-of-day review
+        run: |
+          curl -X POST "${{ secrets.API_BASE_URL }}/trigger/eod" \
+            -H "Authorization: Bearer ${{ secrets.SERVICE_JWT }}" \
+            -H "Content-Type: application/json" \
+            -d "{\"thread_id\": \"${{ secrets.DEFAULT_THREAD_ID }}\"}" \
+            --fail --silent --show-error
+
+  refiner:
+    if: |
+      (github.event_name == 'workflow_dispatch' && github.event.inputs.trigger_type == 'refiner') ||
+      (github.event_name == 'schedule' && github.event.schedule == '0 11 */3 * *')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Trigger 3-day strategy refiner
+        run: |
+          curl -X POST "${{ secrets.API_BASE_URL }}/trigger/refiner" \
+            -H "Authorization: Bearer ${{ secrets.SERVICE_JWT }}" \
+            -H "Content-Type: application/json" \
+            -d "{\"thread_id\": \"${{ secrets.DEFAULT_THREAD_ID }}\"}" \
+            --fail --silent --show-error
