@@ -1,6 +1,5 @@
 from fastapi import FastAPI, Depends, HTTPException, Header
 from fastapi.middleware.cors import CORSMiddleware
-import jwt
 from alpaca.trading.client import TradingClient
 from pydantic import BaseModel
 from typing import List, Optional, Any, Dict
@@ -43,23 +42,14 @@ def verify_supabase_jwt(authorization: str = Header(None)):
 
     token = authorization.split(" ")[1]
 
-    secret = settings.SUPABASE_JWT_SECRET
-    if not secret:
-        raise HTTPException(status_code=500, detail="Server JWT secret is not configured")
-
     try:
-        payload = jwt.decode(
-            token, secret, algorithms=["HS256"],
-            options={"require": ["sub", "exp"]}
-        )
-        user_id = payload.get("sub")
-        if not user_id:
-            raise HTTPException(status_code=401, detail="Invalid token payload structure")
+        # Delegate validation to Supabase Auth — works regardless of signing algorithm
+        supabase = settings._get_supabase_client()
+        response = supabase.auth.get_user(token)
+        user_id = str(response.user.id)
         return {"user_id": user_id}
-    except jwt.ExpiredSignatureError:
-        raise HTTPException(status_code=401, detail="Token has expired")
-    except jwt.InvalidTokenError as e:
-        raise HTTPException(status_code=401, detail=f"Invalid token: {e}")
+    except Exception as e:
+        raise HTTPException(status_code=401, detail=f"Invalid token: {str(e)}")
 
 
 # ---------------------------------------------------------------------------
