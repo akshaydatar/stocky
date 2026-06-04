@@ -1,11 +1,18 @@
 "use client";
 
 import { useState, useEffect, useRef } from "react";
+import ReactMarkdown from "react-markdown";
 import { LineChart, Line, Tooltip, ResponsiveContainer } from "recharts";
-import { TrendingUp, Activity, CheckCircle, XCircle, DollarSign, Play, Loader2, X, ChevronDown, ChevronUp } from "lucide-react";
+import {
+  TrendingUp, Activity, CheckCircle, XCircle, DollarSign, Play,
+  Loader2, X, ChevronDown, ChevronUp, Trash2, BookmarkCheck,
+} from "lucide-react";
 import { useStore } from "@/store/useStore";
 import { getAccessToken } from "@/lib/auth";
-import { fetchPortfolio, triggerPremarket, triggerExecute, fetchStatus, triggerEod, triggerRefiner } from "@/lib/api";
+import {
+  fetchPortfolio, triggerPremarket, triggerExecute, fetchStatus,
+  triggerEod, triggerRefiner, triggerSellAll, applyInstructions,
+} from "@/lib/api";
 
 const mockLineData = [
   { time: "9:30", price: 145 },
@@ -18,6 +25,34 @@ const mockLineData = [
   { time: "16:00", price: 160 },
 ];
 
+/** Renders markdown with dark-theme Tailwind classes. */
+function Md({ content }: { content: string }) {
+  return (
+    <ReactMarkdown
+      components={{
+        h1: ({ children }) => <h1 className="text-xl font-bold mb-3 text-foreground">{children}</h1>,
+        h2: ({ children }) => <h2 className="text-lg font-semibold mb-2 mt-4 text-foreground">{children}</h2>,
+        h3: ({ children }) => <h3 className="text-base font-semibold mb-2 mt-3 text-foreground">{children}</h3>,
+        p: ({ children }) => <p className="text-muted text-sm mb-3 leading-relaxed">{children}</p>,
+        strong: ({ children }) => <strong className="font-bold text-foreground">{children}</strong>,
+        em: ({ children }) => <em className="italic">{children}</em>,
+        ul: ({ children }) => <ul className="list-disc list-inside mb-3 space-y-1">{children}</ul>,
+        ol: ({ children }) => <ol className="list-decimal list-inside mb-3 space-y-1">{children}</ol>,
+        li: ({ children }) => <li className="text-muted text-sm leading-relaxed">{children}</li>,
+        code: ({ children }) => (
+          <code className="bg-background px-1.5 py-0.5 rounded text-xs font-mono text-rhgreen">{children}</code>
+        ),
+        blockquote: ({ children }) => (
+          <blockquote className="border-l-2 border-rhgreen pl-3 italic text-muted mb-3">{children}</blockquote>
+        ),
+        hr: () => <hr className="border-border my-4" />,
+      }}
+    >
+      {content}
+    </ReactMarkdown>
+  );
+}
+
 export default function Dashboard() {
   const {
     activeTab, setActiveTab,
@@ -27,14 +62,15 @@ export default function Dashboard() {
     executionStatus, setExecutionStatus,
     eodReview, setEodReview,
     refinementSuggestions, setRefinementSuggestions,
+    portfolioReport, setPortfolioReport,
   } = useStore();
 
   const [budget, setBudget] = useState<number>(100);
-  const [tickers, setTickers] = useState<string>("AAPL, TSLA, NVDA");
   const [portfolio, setPortfolio] = useState({ equity: "...", buyingPower: "..." });
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [showRefinement, setShowRefinement] = useState(false);
+  const [applyStatus, setApplyStatus] = useState<"idle" | "loading" | "success" | "error">("idle");
   const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   useEffect(() => {
@@ -43,8 +79,11 @@ export default function Dashboard() {
       if (!token) return;
       try {
         const data = await fetchPortfolio(token);
-        setPortfolio({ equity: `$${Number(data.equity).toLocaleString("en-US", { minimumFractionDigits: 2 })}`, buyingPower: `$${Number(data.buying_power).toLocaleString("en-US", { minimumFractionDigits: 2 })}` });
-      } catch (e: unknown) {
+        setPortfolio({
+          equity: `$${Number(data.equity).toLocaleString("en-US", { minimumFractionDigits: 2 })}`,
+          buyingPower: `$${Number(data.buying_power).toLocaleString("en-US", { minimumFractionDigits: 2 })}`,
+        });
+      } catch {
         setPortfolio({ equity: "$--", buyingPower: "$--" });
       }
     })();
@@ -59,6 +98,7 @@ export default function Dashboard() {
     pollRef.current = setInterval(async () => {
       try {
         const state = await fetchStatus(token, tid);
+        if (state.portfolio_report) setPortfolioReport(state.portfolio_report);
         if (state.execution_status && Object.keys(state.execution_status).length > 0) {
           setExecutionStatus(state.execution_status);
           if (pollRef.current) clearInterval(pollRef.current);
@@ -75,13 +115,12 @@ export default function Dashboard() {
     try {
       const token = await getAccessToken();
       if (!token) throw new Error("Not authenticated. Please log in.");
-      const tickerList = tickers.split(",").map(t => t.trim().toUpperCase()).filter(Boolean);
-      if (tickerList.length === 0) throw new Error("Please enter at least one ticker.");
       const tid = Date.now().toString();
-      const result = await triggerPremarket(token, { thread_id: tid, tickers: tickerList, budget });
+      const result = await triggerPremarket(token, { thread_id: tid, budget });
       setThreadId(tid);
       setProposedTrades(result.proposed_trades ?? []);
       setDailySummary(result.daily_summary ?? "");
+      setPortfolioReport(result.portfolio_report ?? "");
       startPolling(token, tid);
     } catch (e: unknown) {
       setError(e instanceof Error ? e.message : "An unknown error occurred.");
@@ -107,6 +146,37 @@ export default function Dashboard() {
     }
   };
 
+  const handleSellAll = async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const token = await getAccessToken();
+      if (!token) throw new Error("Not authenticated.");
+      const result = await triggerSellAll(token);
+      const soldMsg = result.sold.map(s => `${s.symbol} × ${s.qty}`).join(", ") || "none";
+      const errMsg = result.errors.length ? ` | Errors: ${result.errors.map(e => e.symbol).join(", ")}` : "";
+      setError(null);
+      alert(`Sold: ${soldMsg}${errMsg}`);
+    } catch (e: unknown) {
+      setError(e instanceof Error ? e.message : "Sell all failed.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleApplyInstructions = async () => {
+    if (!threadId) return;
+    setApplyStatus("loading");
+    try {
+      const token = await getAccessToken();
+      if (!token) throw new Error("Not authenticated.");
+      await applyInstructions(token, threadId);
+      setApplyStatus("success");
+    } catch {
+      setApplyStatus("error");
+    }
+  };
+
   return (
     <div className="min-h-screen bg-background text-foreground p-6 md:p-12">
       {/* Header */}
@@ -118,13 +188,13 @@ export default function Dashboard() {
         <div className="text-muted tracking-wide text-sm font-semibold flex gap-8">
           <button
             onClick={() => setActiveTab("premarket")}
-            className={`transition-colors pb-1 ${activeTab === 'premarket' ? 'text-rhgreen border-b-2 border-rhgreen' : 'hover:text-foreground'}`}
+            className={`transition-colors pb-1 ${activeTab === "premarket" ? "text-rhgreen border-b-2 border-rhgreen" : "hover:text-foreground"}`}
           >
             Pre-Market
           </button>
           <button
             onClick={() => setActiveTab("postmarket")}
-            className={`transition-colors pb-1 ${activeTab === 'postmarket' ? 'text-rhgreen border-b-2 border-rhgreen' : 'hover:text-foreground'}`}
+            className={`transition-colors pb-1 ${activeTab === "postmarket" ? "text-rhgreen border-b-2 border-rhgreen" : "hover:text-foreground"}`}
           >
             Post-Market
           </button>
@@ -143,7 +213,7 @@ export default function Dashboard() {
 
       {activeTab === "premarket" && (
         <main className="grid grid-cols-1 lg:grid-cols-3 gap-12">
-          {/* Chart Area */}
+          {/* Chart + Reports Area */}
           <section className="lg:col-span-2 flex flex-col">
             <div className="flex justify-between items-end mb-8">
               <div>
@@ -164,19 +234,31 @@ export default function Dashboard() {
                 <LineChart data={mockLineData}>
                   <Line type="monotone" dataKey="price" stroke="#00C805" strokeWidth={3} dot={false} />
                   <Tooltip
-                    contentStyle={{ backgroundColor: '#141414', border: 'none', borderRadius: '12px', color: '#fff', padding: '12px' }}
-                    itemStyle={{ color: '#00C805', fontWeight: 'bold' }}
+                    contentStyle={{ backgroundColor: "#141414", border: "none", borderRadius: "12px", color: "#fff", padding: "12px" }}
+                    itemStyle={{ color: "#00C805", fontWeight: "bold" }}
                   />
                 </LineChart>
               </ResponsiveContainer>
             </div>
 
+            {/* Portfolio Report */}
+            <div className="bg-card rounded-2xl p-8 border border-border shadow-sm mb-6">
+              <h3 className="text-xl font-bold mb-3 tracking-tight">Portfolio Report</h3>
+              {portfolioReport ? (
+                <Md content={portfolioReport} />
+              ) : (
+                <p className="text-muted text-sm">Portfolio status will appear here after initializing the day.</p>
+              )}
+            </div>
+
             {/* AI Rationale */}
-            <div className="bg-card rounded-2xl p-8 border border-border mt-12 shadow-sm">
+            <div className="bg-card rounded-2xl p-8 border border-border shadow-sm">
               <h3 className="text-2xl font-bold mb-3 tracking-tight">AI Rationale</h3>
-              <p className="text-muted text-md leading-loose">
-                {dailySummary || "Run the pre-market engine to see today's AI rationale."}
-              </p>
+              {dailySummary ? (
+                <Md content={dailySummary} />
+              ) : (
+                <p className="text-muted text-md leading-loose">Run the pre-market engine to see today&apos;s AI rationale.</p>
+              )}
             </div>
           </section>
 
@@ -187,18 +269,9 @@ export default function Dashboard() {
               {/* Engine Controls */}
               <div className="mb-10 pb-8 border-b border-border">
                 <h3 className="text-lg font-bold mb-4">Start Trading Engine</h3>
-
-                {/* Ticker Input */}
-                <div className="flex items-center gap-3 bg-background border border-border p-3 rounded-xl mb-3 focus-within:border-rhgreen transition-colors">
-                  <Activity className="text-muted w-5 h-5 shrink-0" />
-                  <input
-                    type="text"
-                    value={tickers}
-                    onChange={(e) => setTickers(e.target.value)}
-                    className="bg-transparent text-foreground font-bold outline-none w-full text-sm"
-                    placeholder="Tickers (e.g. AAPL, TSLA)"
-                  />
-                </div>
+                <p className="text-muted text-xs mb-3">
+                  The AI will automatically screen the S&amp;P 500 for today&apos;s best opportunities.
+                </p>
 
                 {/* Budget Input */}
                 <div className="flex items-center gap-3 bg-background border border-border p-3 rounded-xl mb-4 focus-within:border-rhgreen transition-colors">
@@ -237,7 +310,12 @@ export default function Dashboard() {
                           {trade.action.charAt(0) + trade.action.slice(1).toLowerCase()} {trade.ticker}
                         </span>
                         <span className="text-xs text-muted">
-                          {trade.estimated_cost != null ? `Cost: $${trade.estimated_cost.toFixed(2)}` : ""}
+                          {trade.quantity != null && trade.quantity > 0
+                            ? `${trade.quantity} shares`
+                            : ""}
+                          {trade.estimated_cost != null && trade.estimated_cost > 0
+                            ? `${trade.quantity > 0 ? " · " : ""}$${trade.estimated_cost.toFixed(2)}`
+                            : ""}
                         </span>
                       </div>
                       {trade.action === "HOLD" ? (
@@ -278,6 +356,20 @@ export default function Dashboard() {
       {activeTab === "postmarket" && (
         <main className="flex flex-col gap-8 max-w-4xl mx-auto">
 
+          {/* Sell All Positions */}
+          <div className="bg-card rounded-2xl p-8 border border-border shadow-sm">
+            <h3 className="text-xl font-bold mb-2 tracking-tight">Liquidate Positions</h3>
+            <p className="text-muted text-sm mb-4">Submit market SELL orders for all open Alpaca positions.</p>
+            <button
+              disabled={loading}
+              onClick={handleSellAll}
+              className="flex items-center gap-2 bg-red-900/40 border border-red-700 text-red-300 hover:bg-red-900/60 font-bold py-2.5 px-5 rounded-xl transition-colors disabled:opacity-40 disabled:cursor-not-allowed text-sm"
+            >
+              {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Trash2 className="w-4 h-4" />}
+              Sell All Positions
+            </button>
+          </div>
+
           {/* EOD Review */}
           <div className="bg-card rounded-2xl p-8 border border-border shadow-sm">
             <h3 className="text-2xl font-bold mb-4 tracking-tight">End-of-Day Review</h3>
@@ -302,11 +394,13 @@ export default function Dashboard() {
               {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <TrendingUp className="w-4 h-4" />}
               Run EOD Review
             </button>
-            {eodReview ? (
-              <pre className="whitespace-pre-wrap text-muted text-sm leading-relaxed font-mono mt-6">{eodReview}</pre>
-            ) : (
-              <p className="text-muted text-sm mt-4">Run the EOD review after market close to see today's performance.</p>
-            )}
+            <div className="mt-6">
+              {eodReview ? (
+                <Md content={eodReview} />
+              ) : (
+                <p className="text-muted text-sm">Run the EOD review after market close to see today&apos;s performance.</p>
+              )}
+            </div>
           </div>
 
           {/* Trade History */}
@@ -358,6 +452,7 @@ export default function Dashboard() {
                   onClick={async () => {
                     setLoading(true);
                     setError(null);
+                    setApplyStatus("idle");
                     try {
                       const token = await getAccessToken();
                       if (!token) throw new Error("Not authenticated.");
@@ -374,8 +469,31 @@ export default function Dashboard() {
                   {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Activity className="w-4 h-4" />}
                   Run 3-Day Refinement
                 </button>
+
                 {refinementSuggestions ? (
-                  <pre className="whitespace-pre-wrap text-muted text-sm leading-relaxed font-mono">{refinementSuggestions}</pre>
+                  <>
+                    <Md content={refinementSuggestions} />
+                    <div className="mt-4 flex items-center gap-3">
+                      <button
+                        disabled={applyStatus === "loading" || !threadId}
+                        onClick={handleApplyInstructions}
+                        className="flex items-center gap-2 bg-rhgreen/10 border border-rhgreen/40 text-rhgreen hover:bg-rhgreen/20 font-bold py-2.5 px-5 rounded-xl transition-colors disabled:opacity-40 disabled:cursor-not-allowed text-sm"
+                      >
+                        {applyStatus === "loading"
+                          ? <Loader2 className="w-4 h-4 animate-spin" />
+                          : <BookmarkCheck className="w-4 h-4" />}
+                        Apply to Agent
+                      </button>
+                      {applyStatus === "success" && (
+                        <span className="text-rhgreen text-sm font-semibold">
+                          ✓ Strategic context saved — active from next Initialize Day
+                        </span>
+                      )}
+                      {applyStatus === "error" && (
+                        <span className="text-red-400 text-sm">Failed to save. Try again.</span>
+                      )}
+                    </div>
+                  </>
                 ) : (
                   <p className="text-muted text-sm">Run every 3 days to get AI suggestions for improving the trading strategy.</p>
                 )}

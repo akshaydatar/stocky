@@ -16,6 +16,8 @@ interface DashboardState {
   setEodReview: (review: string) => void;
   refinementSuggestions: string;
   setRefinementSuggestions: (suggestions: string) => void;
+  portfolioReport: string;
+  setPortfolioReport: (report: string) => void;
 }
 
 export const useStore = create<DashboardState>((set) => ({
@@ -33,4 +35,6 @@ export const useStore = create<DashboardState>((set) => ({
   setEodReview: (review) => set({ eodReview: review }),
   refinementSuggestions: "",
   setRefinementSuggestions: (suggestions) => set({ refinementSuggestions: suggestions }),
+  portfolioReport: "",
+  setPortfolioReport: (report) => set({ portfolioReport: report }),
 }))

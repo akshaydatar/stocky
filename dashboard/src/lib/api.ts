@@ -21,6 +21,7 @@ export interface WorkflowState {
   daily_summary: string;
   execution_status: Record<string, string>;
   eod_review: string | null;
+  portfolio_report: string | null;
 }
 
 export interface Portfolio {
@@ -48,8 +49,8 @@ async function apiFetch<T>(token: string, path: string, options: RequestInit = {
 
 export async function triggerPremarket(
   token: string,
-  params: { thread_id: string; tickers: string[]; budget: number }
-): Promise<{ status: string; daily_summary: string; proposed_trades: Trade[] }> {
+  params: { thread_id: string; budget: number }
+): Promise<{ status: string; daily_summary: string; proposed_trades: Trade[]; portfolio_report: string | null }> {
   return apiFetch(token, "/trigger/premarket", {
     method: "POST",
     body: JSON.stringify(params),
@@ -81,6 +82,22 @@ export async function triggerRefiner(
   thread_id: string
 ): Promise<{ refinement_suggestions: string }> {
   return apiFetch(token, "/trigger/refiner", {
+    method: "POST",
+    body: JSON.stringify({ thread_id }),
+  });
+}
+
+export async function triggerSellAll(
+  token: string
+): Promise<{ sold: Array<{ symbol: string; qty: string; order_id: string }>; errors: Array<{ symbol: string; error: string }> }> {
+  return apiFetch(token, "/trigger/sell-all", { method: "POST" });
+}
+
+export async function applyInstructions(
+  token: string,
+  thread_id: string
+): Promise<{ applied: boolean; instructions: string }> {
+  return apiFetch(token, "/apply-instructions", {
     method: "POST",
     body: JSON.stringify({ thread_id }),
   });

@@ -26,9 +26,10 @@ def executor_node(state: TradingState) -> TradingState:
             
         try:
             side = OrderSide.BUY if action == 'BUY' else OrderSide.SELL
+            qty = int(trade.get("quantity", 1)) or 1
             order_data = MarketOrderRequest(
                 symbol=ticker,
-                qty=1,
+                qty=qty,
                 side=side,
                 time_in_force=TimeInForce.DAY
             )

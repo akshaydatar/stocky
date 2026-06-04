@@ -1,6 +1,9 @@
+import datetime
 from fastapi import FastAPI, Depends, HTTPException, Header
 from fastapi.middleware.cors import CORSMiddleware
 from alpaca.trading.client import TradingClient
+from alpaca.trading.requests import MarketOrderRequest
+from alpaca.trading.enums import OrderSide, TimeInForce
 from pydantic import BaseModel
 from typing import List, Optional, Any, Dict
 from src.config import settings
@@ -43,7 +46,6 @@ def verify_supabase_jwt(authorization: str = Header(None)):
     token = authorization.split(" ")[1]
 
     try:
-        # Delegate validation to Supabase Auth — works regardless of signing algorithm
         supabase = settings._get_supabase_client()
         response = supabase.auth.get_user(token)
         user_id = str(response.user.id)
@@ -58,14 +60,16 @@ def verify_supabase_jwt(authorization: str = Header(None)):
 
 class PremarketTrigger(BaseModel):
     thread_id: str
-    tickers: List[str]
-    budget: float
+    budget: float  # tickers removed — screener handles universe selection
 
 class ExecutionTrigger(BaseModel):
     thread_id: str
     action: str  # ACK or NACK
 
 class ThreadIdPayload(BaseModel):
+    thread_id: str
+
+class ApplyInstructionsPayload(BaseModel):
     thread_id: str
 
 
@@ -75,12 +79,28 @@ class ThreadIdPayload(BaseModel):
 
 @app.post("/trigger/premarket")
 async def trigger_premarket(payload: PremarketTrigger, user=Depends(verify_supabase_jwt)):
-    """Starts the premarket research flow and returns the pre-execution summary."""
-    full_thread_id = f"{user['user_id']}_{payload.thread_id}"
+    """Runs portfolio_reviewer → screener → research pipeline, returns summary."""
+    user_id = user["user_id"]
+    full_thread_id = f"{user_id}_{payload.thread_id}"
     config = {"configurable": {"thread_id": full_thread_id}}
 
+    # Load any persisted agent instructions for this user
+    agent_instructions: Optional[str] = None
+    try:
+        supabase = settings._get_supabase_client()
+        result = (
+            supabase.table("agent_instructions")
+            .select("instructions")
+            .eq("user_id", user_id)
+            .execute()
+        )
+        if result.data:
+            agent_instructions = result.data[0]["instructions"]
+    except Exception:
+        pass  # non-critical — proceed without strategic context
+
     initial_state: TradingState = {
-        "target_tickers": payload.tickers,
+        "target_tickers": [],  # populated by screener node
         "daily_budget": payload.budget,
         "research_reports": {},
         "quant_metrics": {},
@@ -89,6 +109,8 @@ async def trigger_premarket(payload: PremarketTrigger, user=Depends(verify_supab
         "execution_status": {},
         "eod_review": None,
         "refinement_suggestions": None,
+        "portfolio_report": None,
+        "agent_instructions": agent_instructions,
     }
 
     conn_string = _make_conn_string(settings.DATABASE_URL)
@@ -105,6 +127,7 @@ async def trigger_premarket(payload: PremarketTrigger, user=Depends(verify_supab
         "thread_id": payload.thread_id,
         "daily_summary": result.get("daily_summary", ""),
         "proposed_trades": result.get("proposed_trades", []),
+        "portfolio_report": result.get("portfolio_report", None),
     }
 
 
@@ -129,7 +152,6 @@ async def trigger_execute(payload: ExecutionTrigger, user=Depends(verify_supabas
                 result = await graph.ainvoke(None, config)
                 execution_status = result.get("execution_status", {})
             else:
-                # NACK: stamp rejection into the checkpoint without running executor
                 await graph.aupdate_state(
                     config,
                     {"execution_status": {"__rejected__": "User rejected proposed trades via NACK"}},
@@ -201,6 +223,79 @@ async def trigger_refiner(payload: ThreadIdPayload, user=Depends(verify_supabase
     }
 
 
+@app.post("/trigger/sell-all")
+async def trigger_sell_all(user=Depends(verify_supabase_jwt)):
+    """Submits a market SELL order for every open Alpaca position."""
+    try:
+        trading_client = TradingClient(
+            settings.get_alpaca_key(),
+            settings.get_alpaca_secret(),
+            paper=True,
+        )
+        positions = trading_client.get_all_positions()
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Failed to fetch positions: {str(e)}")
+
+    sold = []
+    errors = []
+
+    for p in positions:
+        try:
+            order = trading_client.submit_order(
+                MarketOrderRequest(
+                    symbol=p.symbol,
+                    qty=float(p.qty),
+                    side=OrderSide.SELL,
+                    time_in_force=TimeInForce.DAY,
+                )
+            )
+            sold.append({"symbol": p.symbol, "qty": p.qty, "order_id": str(order.id)})
+        except Exception as e:
+            errors.append({"symbol": p.symbol, "error": str(e)})
+
+    return {"sold": sold, "errors": errors}
+
+
+@app.post("/apply-instructions")
+async def apply_instructions(payload: ApplyInstructionsPayload, user=Depends(verify_supabase_jwt)):
+    """Persists the current thread's refinement_suggestions as agent_instructions for future runs."""
+    user_id = user["user_id"]
+    full_thread_id = f"{user_id}_{payload.thread_id}"
+    config = {"configurable": {"thread_id": full_thread_id}}
+    conn_string = _make_conn_string(settings.DATABASE_URL)
+
+    try:
+        async with AsyncPostgresSaver.from_conn_string(conn_string) as checkpointer:
+            await checkpointer.setup()
+            checkpoint_tuple = await checkpointer.aget_tuple(config)
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+    if checkpoint_tuple is None:
+        raise HTTPException(status_code=404, detail=f"Thread '{payload.thread_id}' not found")
+
+    channel_values = checkpoint_tuple.checkpoint.get("channel_values", {})
+    instructions = channel_values.get("refinement_suggestions", "")
+
+    if not instructions:
+        raise HTTPException(status_code=400, detail="No refinement suggestions found for this thread")
+
+    try:
+        supabase = settings._get_supabase_client()
+        supabase.table("agent_instructions").upsert(
+            {
+                "user_id": user_id,
+                "instructions": instructions,
+                "updated_at": datetime.datetime.now(datetime.timezone.utc).isoformat(),
+            },
+            on_conflict="user_id",
+        ).execute()
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Failed to save instructions: {str(e)}")
+
+    return {"applied": True, "instructions": instructions}
+
+
 @app.get("/status/{thread_id}")
 async def get_status(thread_id: str, user=Depends(verify_supabase_jwt)):
     """Returns the latest persisted workflow state for a thread."""
@@ -226,6 +321,7 @@ async def get_status(thread_id: str, user=Depends(verify_supabase_jwt)):
         "daily_summary": channel_values.get("daily_summary", ""),
         "execution_status": channel_values.get("execution_status", {}),
         "eod_review": channel_values.get("eod_review", None),
+        "portfolio_report": channel_values.get("portfolio_report", None),
     }
 
 
@@ -236,7 +332,7 @@ async def get_portfolio(user=Depends(verify_supabase_jwt)):
         trading_client = TradingClient(
             settings.get_alpaca_key(),
             settings.get_alpaca_secret(),
-            paper=True
+            paper=True,
         )
         account = trading_client.get_account()
         positions = trading_client.get_all_positions()
@@ -250,9 +346,10 @@ async def get_portfolio(user=Depends(verify_supabase_jwt)):
                     "symbol": p.symbol,
                     "qty": p.qty,
                     "market_value": p.market_value,
-                    "unrealized_pl": p.unrealized_pl
-                } for p in positions
-            ]
+                    "unrealized_pl": p.unrealized_pl,
+                }
+                for p in positions
+            ],
         }
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
