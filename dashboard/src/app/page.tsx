@@ -25,31 +25,45 @@ const mockLineData = [
   { time: "16:00", price: 160 },
 ];
 
-/** Renders markdown with dark-theme Tailwind classes. */
+/** Renders AI markdown output with readable dark-theme styling. */
 function Md({ content }: { content: string }) {
   return (
-    <ReactMarkdown
-      components={{
-        h1: ({ children }) => <h1 className="text-xl font-bold mb-3 text-foreground">{children}</h1>,
-        h2: ({ children }) => <h2 className="text-lg font-semibold mb-2 mt-4 text-foreground">{children}</h2>,
-        h3: ({ children }) => <h3 className="text-base font-semibold mb-2 mt-3 text-foreground">{children}</h3>,
-        p: ({ children }) => <p className="text-muted text-sm mb-3 leading-relaxed">{children}</p>,
-        strong: ({ children }) => <strong className="font-bold text-foreground">{children}</strong>,
-        em: ({ children }) => <em className="italic">{children}</em>,
-        ul: ({ children }) => <ul className="list-disc list-inside mb-3 space-y-1">{children}</ul>,
-        ol: ({ children }) => <ol className="list-decimal list-inside mb-3 space-y-1">{children}</ol>,
-        li: ({ children }) => <li className="text-muted text-sm leading-relaxed">{children}</li>,
-        code: ({ children }) => (
-          <code className="bg-background px-1.5 py-0.5 rounded text-xs font-mono text-rhgreen">{children}</code>
-        ),
-        blockquote: ({ children }) => (
-          <blockquote className="border-l-2 border-rhgreen pl-3 italic text-muted mb-3">{children}</blockquote>
-        ),
-        hr: () => <hr className="border-border my-4" />,
-      }}
-    >
-      {content}
-    </ReactMarkdown>
+    <div className="space-y-2">
+      <ReactMarkdown
+        components={{
+          h1: ({ children }) => (
+            <h1 className="text-2xl font-bold mt-2 mb-3" style={{ color: "var(--foreground)" }}>{children}</h1>
+          ),
+          h2: ({ children }) => (
+            <h2 className="text-xl font-semibold mt-4 mb-2" style={{ color: "var(--foreground)" }}>{children}</h2>
+          ),
+          h3: ({ children }) => (
+            <h3 className="text-base font-semibold mt-4 mb-1" style={{ color: "var(--foreground)" }}>{children}</h3>
+          ),
+          p: ({ children }) => (
+            <p className="text-sm leading-relaxed mb-2" style={{ color: "var(--foreground)", opacity: 0.85 }}>{children}</p>
+          ),
+          strong: ({ children }) => (
+            <strong className="font-semibold" style={{ color: "var(--foreground)" }}>{children}</strong>
+          ),
+          em: ({ children }) => <em className="italic opacity-80">{children}</em>,
+          ul: ({ children }) => <ul className="list-disc pl-5 mb-2 space-y-1">{children}</ul>,
+          ol: ({ children }) => <ol className="list-decimal pl-5 mb-2 space-y-1">{children}</ol>,
+          li: ({ children }) => (
+            <li className="text-sm leading-relaxed" style={{ color: "var(--foreground)", opacity: 0.85 }}>{children}</li>
+          ),
+          code: ({ children }) => (
+            <code className="px-1.5 py-0.5 rounded text-xs font-mono text-rhgreen bg-black/30">{children}</code>
+          ),
+          blockquote: ({ children }) => (
+            <blockquote className="border-l-2 border-rhgreen pl-3 italic opacity-70 mb-2">{children}</blockquote>
+          ),
+          hr: () => <hr className="border-border my-3" />,
+        }}
+      >
+        {content}
+      </ReactMarkdown>
+    </div>
   );
 }
 
@@ -87,10 +101,7 @@ export default function Dashboard() {
         setPortfolio({ equity: "$--", buyingPower: "$--" });
       }
     })();
-
-    return () => {
-      if (pollRef.current) clearInterval(pollRef.current);
-    };
+    return () => { if (pollRef.current) clearInterval(pollRef.current); };
   }, []);
 
   const startPolling = (token: string, tid: string) => {
@@ -103,9 +114,7 @@ export default function Dashboard() {
           setExecutionStatus(state.execution_status);
           if (pollRef.current) clearInterval(pollRef.current);
         }
-      } catch {
-        // swallow polling errors
-      }
+      } catch { /* swallow */ }
     }, 5000);
   };
 
@@ -155,7 +164,6 @@ export default function Dashboard() {
       const result = await triggerSellAll(token);
       const soldMsg = result.sold.map(s => `${s.symbol} × ${s.qty}`).join(", ") || "none";
       const errMsg = result.errors.length ? ` | Errors: ${result.errors.map(e => e.symbol).join(", ")}` : "";
-      setError(null);
       alert(`Sold: ${soldMsg}${errMsg}`);
     } catch (e: unknown) {
       setError(e instanceof Error ? e.message : "Sell all failed.");
@@ -178,9 +186,9 @@ export default function Dashboard() {
   };
 
   return (
-    <div className="min-h-screen bg-background text-foreground p-6 md:p-12">
+    <div className="min-h-screen bg-background text-foreground p-6 md:p-10">
       {/* Header */}
-      <header className="flex justify-between items-center mb-12 border-b border-border pb-4">
+      <header className="flex justify-between items-center mb-8 border-b border-border pb-4">
         <div className="flex items-center gap-2">
           <Activity className="text-rhgreen w-6 h-6" />
           <h1 className="text-2xl font-bold tracking-tight">Stocky Brain</h1>
@@ -205,158 +213,153 @@ export default function Dashboard() {
       {error && (
         <div className="flex items-center justify-between bg-red-900/30 border border-red-700 text-red-300 rounded-xl px-4 py-3 mb-6 text-sm">
           <span>{error}</span>
-          <button onClick={() => setError(null)} className="ml-4 hover:text-red-100">
-            <X className="w-4 h-4" />
-          </button>
+          <button onClick={() => setError(null)} className="ml-4 hover:text-red-100"><X className="w-4 h-4" /></button>
         </div>
       )}
 
       {activeTab === "premarket" && (
-        <main className="grid grid-cols-1 lg:grid-cols-3 gap-12">
-          {/* Chart + Reports Area */}
-          <section className="lg:col-span-2 flex flex-col">
-            <div className="flex justify-between items-end mb-8">
-              <div>
-                <p className="text-muted text-sm font-semibold tracking-wider mb-1 uppercase">Total Equity</p>
-                <h2 className="text-6xl font-bold tracking-tighter">{portfolio.equity}</h2>
-                <p className="text-rhgreen text-sm font-semibold flex items-center mt-3">
-                  <TrendingUp className="w-5 h-5 mr-1" /> Paper Trading Account
-                </p>
+        <>
+          {/* ── Initialize Day — full-width top strip ── */}
+          <div className="bg-card border border-border rounded-2xl px-8 py-6 mb-8 flex items-center gap-6 shadow-sm">
+            <div className="flex-1">
+              <h2 className="text-lg font-bold mb-0.5">Initialize Day</h2>
+              <p className="text-muted text-xs">The AI screens the S&amp;P 500 and selects today&apos;s best opportunities automatically.</p>
+            </div>
+            <div className="flex items-center gap-3">
+              <div className="flex items-center gap-2 bg-background border border-border px-4 py-2.5 rounded-xl focus-within:border-rhgreen transition-colors">
+                <DollarSign className="text-muted w-4 h-4 shrink-0" />
+                <input
+                  type="number"
+                  value={budget}
+                  onChange={(e) => setBudget(Number(e.target.value))}
+                  className="bg-transparent text-foreground font-bold outline-none w-28 appearance-none text-sm"
+                  placeholder="Daily Budget"
+                />
               </div>
-              <div className="text-right">
-                <p className="text-muted text-xs font-semibold uppercase mb-1">Buying Power</p>
-                <p className="text-xl font-bold">{portfolio.buyingPower}</p>
-              </div>
+              <button
+                onClick={triggerAgent}
+                disabled={loading}
+                className="flex items-center gap-2 bg-foreground text-background font-bold py-2.5 px-6 rounded-xl hover:scale-[1.02] active:scale-95 transition-transform disabled:opacity-50 disabled:cursor-not-allowed disabled:scale-100 text-sm whitespace-nowrap"
+              >
+                {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Play className="w-4 h-4 fill-current" />}
+                {loading ? "Running…" : "Initialize Day"}
+              </button>
             </div>
+          </div>
 
-            <div className="h-80 w-full mb-8">
-              <ResponsiveContainer width="100%" height="100%">
-                <LineChart data={mockLineData}>
-                  <Line type="monotone" dataKey="price" stroke="#00C805" strokeWidth={3} dot={false} />
-                  <Tooltip
-                    contentStyle={{ backgroundColor: "#141414", border: "none", borderRadius: "12px", color: "#fff", padding: "12px" }}
-                    itemStyle={{ color: "#00C805", fontWeight: "bold" }}
-                  />
-                </LineChart>
-              </ResponsiveContainer>
-            </div>
-
-            {/* Portfolio Report */}
-            <div className="bg-card rounded-2xl p-8 border border-border shadow-sm mb-6">
-              <h3 className="text-xl font-bold mb-3 tracking-tight">Portfolio Report</h3>
-              {portfolioReport ? (
-                <Md content={portfolioReport} />
-              ) : (
-                <p className="text-muted text-sm">Portfolio status will appear here after initializing the day.</p>
-              )}
-            </div>
-
-            {/* AI Rationale */}
-            <div className="bg-card rounded-2xl p-8 border border-border shadow-sm">
-              <h3 className="text-2xl font-bold mb-3 tracking-tight">AI Rationale</h3>
-              {dailySummary ? (
-                <Md content={dailySummary} />
-              ) : (
-                <p className="text-muted text-md leading-loose">Run the pre-market engine to see today&apos;s AI rationale.</p>
-              )}
-            </div>
-          </section>
-
-          {/* Action Panel */}
-          <aside className="h-full">
-            <div className="bg-card rounded-3xl p-8 border border-border shadow-2xl h-full flex flex-col">
-
-              {/* Engine Controls */}
-              <div className="mb-10 pb-8 border-b border-border">
-                <h3 className="text-lg font-bold mb-4">Start Trading Engine</h3>
-                <p className="text-muted text-xs mb-3">
-                  The AI will automatically screen the S&amp;P 500 for today&apos;s best opportunities.
-                </p>
-
-                {/* Budget Input */}
-                <div className="flex items-center gap-3 bg-background border border-border p-3 rounded-xl mb-4 focus-within:border-rhgreen transition-colors">
-                  <DollarSign className="text-muted w-5 h-5" />
-                  <input
-                    type="number"
-                    value={budget}
-                    onChange={(e) => setBudget(Number(e.target.value))}
-                    className="bg-transparent text-foreground font-bold outline-none w-full appearance-none"
-                    placeholder="Set Daily Budget"
-                  />
-                </div>
-
-                <button
-                  onClick={triggerAgent}
-                  disabled={loading}
-                  className="w-full flex justify-center items-center gap-2 bg-foreground text-background font-bold py-3 px-4 rounded-xl hover:scale-[1.02] active:scale-95 transition-transform disabled:opacity-50 disabled:cursor-not-allowed disabled:scale-100"
-                >
-                  {loading ? <Loader2 className="w-5 h-5 animate-spin" /> : <Play className="w-5 h-5 fill-current" />}
-                  {loading ? "Running..." : "Initialize Day"}
-                </button>
-              </div>
-
-              <h3 className="text-xl font-bold mb-6 border-b border-border pb-4">Proposed Inbox</h3>
-
-              <div className="space-y-6 mb-8 flex-grow overflow-y-auto">
-                {proposedTrades.length === 0 ? (
-                  <p className="text-muted text-sm text-center py-4">
-                    No proposals yet. Initialize the day to begin.
+          {/* ── Two-column layout ── */}
+          <main className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+            {/* Left: chart + reports */}
+            <section className="lg:col-span-2 flex flex-col gap-6">
+              {/* Equity stats */}
+              <div className="flex justify-between items-end">
+                <div>
+                  <p className="text-muted text-sm font-semibold tracking-wider mb-1 uppercase">Total Equity</p>
+                  <h2 className="text-6xl font-bold tracking-tighter">{portfolio.equity}</h2>
+                  <p className="text-rhgreen text-sm font-semibold flex items-center mt-3">
+                    <TrendingUp className="w-5 h-5 mr-1" /> Paper Trading Account
                   </p>
+                </div>
+                <div className="text-right">
+                  <p className="text-muted text-xs font-semibold uppercase mb-1">Buying Power</p>
+                  <p className="text-xl font-bold">{portfolio.buyingPower}</p>
+                </div>
+              </div>
+
+              {/* Chart */}
+              <div className="h-72 w-full">
+                <ResponsiveContainer width="100%" height="100%">
+                  <LineChart data={mockLineData}>
+                    <Line type="monotone" dataKey="price" stroke="#00C805" strokeWidth={3} dot={false} />
+                    <Tooltip
+                      contentStyle={{ backgroundColor: "#141414", border: "none", borderRadius: "12px", color: "#fff", padding: "12px" }}
+                      itemStyle={{ color: "#00C805", fontWeight: "bold" }}
+                    />
+                  </LineChart>
+                </ResponsiveContainer>
+              </div>
+
+              {/* Portfolio Report */}
+              <div className="bg-card rounded-2xl p-7 border border-border shadow-sm">
+                <h3 className="text-lg font-bold mb-4 tracking-tight">Portfolio Report</h3>
+                {portfolioReport ? (
+                  <Md content={portfolioReport} />
                 ) : (
-                  proposedTrades.map((trade, i) => (
-                    <div key={i} className="flex justify-between items-center group cursor-pointer">
-                      <div>
-                        <span className="block font-semibold text-foreground text-lg capitalize">
-                          {trade.action.charAt(0) + trade.action.slice(1).toLowerCase()} {trade.ticker}
-                        </span>
-                        <span className="text-xs text-muted">
-                          {trade.quantity != null && trade.quantity > 0
-                            ? `${trade.quantity} shares`
-                            : ""}
-                          {trade.estimated_cost != null && trade.estimated_cost > 0
-                            ? `${trade.quantity > 0 ? " · " : ""}$${trade.estimated_cost.toFixed(2)}`
-                            : ""}
-                        </span>
-                      </div>
-                      {trade.action === "HOLD" ? (
-                        <span className="text-muted text-xs font-bold bg-muted/10 px-3 py-1.5 rounded-full border border-border">
-                          Neutral
-                        </span>
-                      ) : (
-                        <span className="text-black text-xs font-bold bg-rhgreen px-3 py-1.5 rounded-full shadow-[0_0_10px_rgba(0,200,5,0.4)] transition-all group-hover:scale-105">
-                          {trade.confidence != null ? `${Math.round(trade.confidence * 100)}%` : "—"}
-                        </span>
-                      )}
-                    </div>
-                  ))
+                  <p className="text-muted text-sm">Portfolio status will appear here after initializing the day.</p>
                 )}
               </div>
 
-              <div className="flex flex-col gap-4 mt-auto">
-                <button
-                  onClick={() => handleAction("ACK")}
-                  disabled={loading || !threadId}
-                  className="w-full flex items-center justify-center gap-2 bg-rhgreen hover:bg-rhgreen-hover text-black font-bold rounded-full p-4 transition-transform hover:scale-[1.02] active:scale-95 text-lg disabled:opacity-40 disabled:cursor-not-allowed disabled:scale-100"
-                >
-                  <CheckCircle className="w-6 h-6" /> Execute Trades (ACK)
-                </button>
-                <button
-                  onClick={() => handleAction("NACK")}
-                  disabled={loading || !threadId}
-                  className="w-full flex items-center justify-center gap-2 border border-border hover:bg-border text-foreground font-semibold rounded-full p-4 transition-transform hover:scale-[1.02] active:scale-95 text-lg disabled:opacity-40 disabled:cursor-not-allowed disabled:scale-100"
-                >
-                  <XCircle className="w-6 h-6" /> Reject Proposal
-                </button>
+              {/* AI Rationale */}
+              <div className="bg-card rounded-2xl p-7 border border-border shadow-sm">
+                <h3 className="text-lg font-bold mb-4 tracking-tight">AI Rationale</h3>
+                {dailySummary ? (
+                  <Md content={dailySummary} />
+                ) : (
+                  <p className="text-muted text-sm">Run Initialize Day to see the AI&apos;s pre-market briefing.</p>
+                )}
               </div>
-            </div>
-          </aside>
-        </main>
+            </section>
+
+            {/* Right: proposed inbox + actions */}
+            <aside>
+              <div className="bg-card rounded-3xl p-7 border border-border shadow-2xl flex flex-col" style={{ minHeight: "600px" }}>
+                <h3 className="text-xl font-bold mb-5 border-b border-border pb-4">Proposed Inbox</h3>
+
+                <div className="space-y-5 flex-grow overflow-y-auto mb-6">
+                  {proposedTrades.length === 0 ? (
+                    <p className="text-muted text-sm text-center py-6">No proposals yet. Initialize the day to begin.</p>
+                  ) : (
+                    proposedTrades.map((trade, i) => (
+                      <div key={i} className="flex justify-between items-center group cursor-pointer">
+                        <div>
+                          <span className="block font-semibold text-foreground text-base">
+                            {trade.action.charAt(0) + trade.action.slice(1).toLowerCase()} {trade.ticker}
+                          </span>
+                          <span className="text-xs text-muted">
+                            {trade.quantity > 0 ? `${trade.quantity} shares` : ""}
+                            {trade.estimated_cost > 0 ? `${trade.quantity > 0 ? " · " : ""}$${trade.estimated_cost.toFixed(2)}` : ""}
+                          </span>
+                        </div>
+                        {trade.action === "HOLD" ? (
+                          <span className="text-muted text-xs font-bold bg-muted/10 px-3 py-1.5 rounded-full border border-border">
+                            Neutral
+                          </span>
+                        ) : (
+                          <span className="text-black text-xs font-bold bg-rhgreen px-3 py-1.5 rounded-full shadow-[0_0_10px_rgba(0,200,5,0.4)] transition-all group-hover:scale-105">
+                            {trade.confidence != null ? `${Math.round(trade.confidence * 100)}%` : "—"}
+                          </span>
+                        )}
+                      </div>
+                    ))
+                  )}
+                </div>
+
+                <div className="flex flex-col gap-3 mt-auto">
+                  <button
+                    onClick={() => handleAction("ACK")}
+                    disabled={loading || !threadId}
+                    className="w-full flex items-center justify-center gap-2 bg-rhgreen hover:bg-rhgreen-hover text-black font-bold rounded-full p-4 transition-transform hover:scale-[1.02] active:scale-95 text-base disabled:opacity-40 disabled:cursor-not-allowed disabled:scale-100"
+                  >
+                    <CheckCircle className="w-5 h-5" /> Execute Trades (ACK)
+                  </button>
+                  <button
+                    onClick={() => handleAction("NACK")}
+                    disabled={loading || !threadId}
+                    className="w-full flex items-center justify-center gap-2 border border-border hover:bg-border text-foreground font-semibold rounded-full p-4 transition-transform hover:scale-[1.02] active:scale-95 text-base disabled:opacity-40 disabled:cursor-not-allowed disabled:scale-100"
+                  >
+                    <XCircle className="w-5 h-5" /> Reject Proposal
+                  </button>
+                </div>
+              </div>
+            </aside>
+          </main>
+        </>
       )}
 
       {activeTab === "postmarket" && (
         <main className="flex flex-col gap-8 max-w-4xl mx-auto">
 
-          {/* Sell All Positions */}
+          {/* Sell All */}
           <div className="bg-card rounded-2xl p-8 border border-border shadow-sm">
             <h3 className="text-xl font-bold mb-2 tracking-tight">Liquidate Positions</h3>
             <p className="text-muted text-sm mb-4">Submit market SELL orders for all open Alpaca positions.</p>
@@ -395,9 +398,7 @@ export default function Dashboard() {
               Run EOD Review
             </button>
             <div className="mt-6">
-              {eodReview ? (
-                <Md content={eodReview} />
-              ) : (
+              {eodReview ? <Md content={eodReview} /> : (
                 <p className="text-muted text-sm">Run the EOD review after market close to see today&apos;s performance.</p>
               )}
             </div>
@@ -422,11 +423,9 @@ export default function Dashboard() {
                     <tr key={symbol} className="border-b border-border/50">
                       <td className="py-3 font-semibold">{symbol === "__rejected__" ? "—" : symbol}</td>
                       <td className="py-3">
-                        {symbol === "__rejected__" ? (
-                          <span className="text-red-400 font-semibold">Rejected</span>
-                        ) : (
-                          <span className="text-rhgreen font-semibold">Executed</span>
-                        )}
+                        {symbol === "__rejected__"
+                          ? <span className="text-red-400 font-semibold">Rejected</span>
+                          : <span className="text-rhgreen font-semibold">Executed</span>}
                       </td>
                       <td className="py-3 text-muted">{status}</td>
                     </tr>
@@ -479,15 +478,11 @@ export default function Dashboard() {
                         onClick={handleApplyInstructions}
                         className="flex items-center gap-2 bg-rhgreen/10 border border-rhgreen/40 text-rhgreen hover:bg-rhgreen/20 font-bold py-2.5 px-5 rounded-xl transition-colors disabled:opacity-40 disabled:cursor-not-allowed text-sm"
                       >
-                        {applyStatus === "loading"
-                          ? <Loader2 className="w-4 h-4 animate-spin" />
-                          : <BookmarkCheck className="w-4 h-4" />}
+                        {applyStatus === "loading" ? <Loader2 className="w-4 h-4 animate-spin" /> : <BookmarkCheck className="w-4 h-4" />}
                         Apply to Agent
                       </button>
                       {applyStatus === "success" && (
-                        <span className="text-rhgreen text-sm font-semibold">
-                          ✓ Strategic context saved — active from next Initialize Day
-                        </span>
+                        <span className="text-rhgreen text-sm font-semibold">✓ Saved — active from next Initialize Day</span>
                       )}
                       {applyStatus === "error" && (
                         <span className="text-red-400 text-sm">Failed to save. Try again.</span>
