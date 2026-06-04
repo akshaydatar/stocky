@@ -10,7 +10,7 @@ python = "^3.10"
 langgraph = ">=0.2.0"
 langgraph-checkpoint-postgres = ">=2.0.0"
 langchain-google-genai = "^1.0.0"
-google-genai = "^0.1.0"
+google-genai = ">=1.0.0"
 psycopg2-binary = "^2.9.9"
 psycopg = {version = ">=3.1.0", extras = ["binary"]}
 python-dotenv = "^1.0.1"

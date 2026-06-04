@@ -25,7 +25,7 @@ def eod_reviewer_node(state: TradingState) -> TradingState:
     
     try:
         response = client.models.generate_content(
-            model='gemini-1.5-pro',
+            model='gemini-2.0-flash',
             contents=prompt,
         )
         return {"eod_review": response.text.strip()}
