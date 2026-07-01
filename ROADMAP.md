@@ -1,19 +1,4 @@
-# Stocky: Multi-Agent Trading Assistant
-
-Stateful, multi-agent stock market research and paper-trading assistant using LangGraph and Gemini.
-
-## Project Structure
-- `src/`: Core logic and LangGraph nodes.
-- `migrations/`: Supabase/Postgres schema, Auth, and RLS definitions.
-- `dashboard/`: Web frontend for HITL interactions and reporting.
-
-## Tech Stack
-- **Backend Framework**: LangGraph (Python)
-- **Frontend Framework**: Next.js (React), Tailwind CSS, Zustand
-- **Authentication**: Supabase Auth (JWT)
-- **Database**: Supabase (PostgreSQL) + Row Level Security (RLS)
-- **AI Model**: Gemini 1.5 Pro
-- **Automation**: Cron triggers (Pre-market, EOD, Refinement)
+# Stocky: Roadmap
 
 ## Phase 1: Scaffolding, Setup & Security
 - [x] Initialize project structure and dependencies.
