@@ -1,0 +1,38 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+
+    env:
+      # Dummy credentials so src.config.Settings can import/instantiate;
+      # every external service (Alpaca, Tavily, Gemini, Supabase) is mocked in tests.
+      GOOGLE_API_KEY: ci-test-google-key
+      TAVILY_API_KEY: ci-test-tavily-key
+      ALPACA_API_KEY: ci-test-alpaca-key
+      ALPACA_SECRET_KEY: ci-test-alpaca-secret
+      SUPABASE_URL: https://ci-test.supabase.co
+      SUPABASE_SERVICE_ROLE_KEY: ci-test-service-role-key
+      DATABASE_URL: postgresql://test:test@localhost:5432/test
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Poetry
+        run: pipx install poetry
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: poetry
+
+      - run: poetry install --no-root
+
+      - run: poetry run ruff check src/ tests/
+
+      - run: poetry run pytest
