@@ -1,4 +1,3 @@
-import os
 from langgraph.graph import StateGraph, END
 
 from src.state import TradingState

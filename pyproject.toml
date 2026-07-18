@@ -4,6 +4,7 @@ version = "0.1.0"
 description = "Multi-Agent Stock Trading Assistant"
 authors = ["Akshay Datar <akshaydatar@users.noreply.github.com>"]
 readme = "README.md"
+package-mode = false
 
 [tool.poetry.dependencies]
 python = "^3.10"
@@ -26,6 +27,11 @@ pyjwt = "^2.8.0"
 [tool.poetry.group.dev.dependencies]
 pytest = "^8.2.0"
 ruff = "^0.4.4"
+httpx = "^0.28.1"
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
 
 [build-system]
 requires = ["poetry-core"]

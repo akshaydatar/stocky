@@ -1,6 +1,5 @@
 import os
 from functools import lru_cache
-from typing import Optional
 from dotenv import load_dotenv
 from supabase import create_client, Client
 
